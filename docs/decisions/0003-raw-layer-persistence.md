@@ -50,6 +50,7 @@ The trial notebook downloaded ‘latest’ on every run, so results changed with
         * the git commit of the loader
 
 5. **Snapshots and deltas** These will contain a weekly full snapshot (on Sundays) kept for 5 weeks, daily LastDay delta kept for 30 days. The purpose of this is to enable a reconciliation check in which combining a base snapshot plus replayed deltas should equal the next weekly snapshot. Any observed difference alerts me of a bug or a gap. Also the snapshot can serve as a restore point if the replayed state gets corrupted. 
+Apply deltas in publish order, detect changes by comparing record contents, and never use LastUpdateDate to define a time window.
 6. **Layer Boundary** As mentioned before converted files will stay in the raw layer, but the running state will live in the cleaned layer.
 7. **Scope for v0.1:** load only the first full `lei2` snapshot and its manifest. The daily delta loads, retention cleanup, apply step and reconciliation check are built in v1.0 (incremental runs). Level 2 (`rr`) uses the same layout starting in v0.4.
 
