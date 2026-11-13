@@ -160,7 +160,7 @@ def _(mo):
 
 
 @app.cell
-def _(con, mo):
+def _(con, gleif_delta, mo):
     _df = mo.sql(
         f"""
         SELECT
@@ -174,7 +174,7 @@ def _(con, mo):
 
 
 @app.cell
-def _(con, mo):
+def _(con, gleif_delta, mo):
     _df = mo.sql(
         f"""
         SELECT
@@ -187,7 +187,7 @@ def _(con, mo):
 
 
 @app.cell(hide_code=True)
-def _(con, mo):
+def _(con, gleif_delta, mo):
     _df = mo.sql(
         f"""
         SELECT
@@ -205,7 +205,7 @@ def _(con, mo):
 
 
 @app.cell
-def _(con, mo):
+def _(con, gleif_delta, mo):
     _df = mo.sql(
         f"""
         SELECT
@@ -223,7 +223,7 @@ def _(con, mo):
 
 
 @app.cell
-def _(con, mo):
+def _(con, gleif_delta, mo):
     _df = mo.sql(
         f"""
         SELECT
@@ -242,7 +242,7 @@ def _(con, mo):
 
 
 @app.cell
-def _(con, mo):
+def _(con, gleif_delta, mo):
     _df = mo.sql(
         f"""
         SELECT COUNT(*) AS slot1_empty_but_later_filled
@@ -261,7 +261,7 @@ def _(con, mo):
 
 
 @app.cell
-def _(con, mo):
+def _(con, gleif_delta, mo):
     _df = mo.sql(
         f"""
         SELECT
@@ -285,6 +285,64 @@ def _(con, mo):
         FROM read_json_auto('https://goldencopy.gleif.org/api/v2/golden-copies/publishes/latest')
         """,
         engine=con
+    )
+    return
+
+
+@app.cell
+def _(duckdb):
+    # Separate connection for queries on saved files. Doesn't depend on the download cell.
+    scratch_con = duckdb.connect()
+    return (scratch_con,)
+
+
+@app.cell
+def _(mo, scratch_con):
+    _df = mo.sql(
+        f"""
+        WITH t AS (
+          SELECT TRY_CAST("Registration.LastUpdateDate" AS TIMESTAMPTZ) AS lud
+          FROM read_csv('data/raw/gleif/20261028-1600-gleif-goldencopy-lei2-last-day.csv',
+                        header = true, all_varchar = true)
+        )
+        SELECT
+          COUNT(*)                   AS n,
+          COUNT(*) - COUNT(lud)      AS unparsed,
+          MIN(lud) AT TIME ZONE 'UTC' AS earliest_utc,
+          MAX(lud) AT TIME ZONE 'UTC' AS latest_utc,
+          ROUND(100.0 * AVG(CASE WHEN lud >= TIMESTAMPTZ '2026-10-27 16:00:00+00'
+                                  AND lud <  TIMESTAMPTZ '2026-10-28 16:00:00+00'
+                                 THEN 1 ELSE 0 END), 1) AS pct_in_24h
+        FROM t;
+        """,
+        engine=scratch_con
+    )
+    return
+
+
+@app.cell
+def _(mo):
+    _df = mo.sql(
+        f"""
+        WITH t AS (
+          SELECT TRY_CAST("Registration.LastUpdateDate" AS TIMESTAMPTZ) AS lud,
+          "Registration.RegistrationStatus" AS status
+          FROM read_csv('data/raw/gleif/20261028-1600-gleif-goldencopy-lei2-last-day.csv',
+                        header = true, all_varchar = true)
+        )
+        SELECT
+          status,
+          COUNT(*)                   AS n,
+          COUNT(*) - COUNT(lud)      AS unparsed,
+          MIN(lud) AT TIME ZONE 'UTC' AS earliest_utc,
+          MAX(lud) AT TIME ZONE 'UTC' AS latest_utc,
+          ROUND(100.0 * AVG(CASE WHEN lud >= TIMESTAMPTZ '2026-10-27 16:00:00+00'
+                                  AND lud <  TIMESTAMPTZ '2026-10-28 16:00:00+00'
+                                 THEN 1 ELSE 0 END), 1) AS pct_in_24h
+        FROM t
+        GROUP BY status
+        ORDER BY n DESC;
+        """
     )
     return
 
